@@ -6,6 +6,9 @@ from math import log, sqrt
 # RiskMetrics default: weight of the past variance vs. today's squared return.
 DEFAULT_LAMBDA = 0.94
 
+# Number of initial returns averaged to seed the EWMA variance.
+SEED_WINDOW = 20
+
 
 def log_returns(prices: list[float]) -> list[float]:
     """r_t = ln(P_t / P_{t-1}). Returns one fewer element than prices."""
@@ -28,12 +31,19 @@ def ewma_volatility(returns: list[float], lam: float = DEFAULT_LAMBDA) -> float:
     Returns:
         sqrt of the final variance (the forecast for the next period).
     """
-    # TODO(you): implement the EWMA recurrence (5-10 lines).
-    #  - Decide how to seed the first variance (first squared return? the
-    #    sample variance of the first N returns?). The seed matters most when
-    #    the history is short.
-    #  - Validate inputs: empty list, lam outside (0, 1).
-    raise NotImplementedError
+    if not returns:
+        raise ValueError("need at least one return")
+    if not 0 < lam < 1:
+        raise ValueError("lam must be in (0, 1)")
+
+    # Seed with the mean squared return of the first SEED_WINDOW returns
+    # (zero-mean assumption, standard for short-horizon returns). More stable
+    # than a single squared return when the first period was unusual.
+    seed = returns[:SEED_WINDOW]
+    var = sum(r * r for r in seed) / len(seed)
+    for r in returns[SEED_WINDOW:]:
+        var = lam * var + (1 - lam) * r * r
+    return sqrt(var)
 
 
 def scale_to_horizon(sigma_per_period: float, periods: int) -> float:
