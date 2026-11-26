@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Rust / Anchor
+target/
+.anchor/
+test-ledger/
+
+# Node
+node_modules/
+.next/
+
+# Secrets — never commit wallets or keys
+*.keypair.json
+id.json
+.env
+.env.*
