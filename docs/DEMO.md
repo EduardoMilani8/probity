@@ -42,7 +42,7 @@ Record the screen at 1080p. Speak over it; no slides needed. Times are cumulativ
 > disagree, or nobody settles in time, the round is marked disputed. You can
 > see the disputed rounds in the table: we show them, we don't hide them.
 
-## 2:05 – 2:30 · The score, and the optional AI
+## 2:05 – 2:30 · The score, and the optional AI layer
 
 *Screen: the Track record section.*
 
@@ -50,9 +50,10 @@ Record the screen at 1080p. Speak over it; no slides needed. Times are cumulativ
 > better. The question that matters is whether Probity beats a fixed bell
 > curve, and that comparison is right here.
 >
-> There's an optional AI layer: Claude reads the latest headlines and can
-> widen or narrow the distribution. Both forecasts are stored, and each gets
-> its own score. So the chain itself shows whether the AI helps.
+> There's an optional AI layer: an LLM, here Gemini, reads the latest
+> headlines and can widen or narrow the distribution. Both forecasts are
+> stored, and each gets its own score. So the chain itself shows whether the
+> AI helps.
 
 ## 2:30 – 2:45 · Close
 
@@ -66,5 +67,5 @@ Record the screen at 1080p. Speak over it; no slides needed. Times are cumulativ
 - [ ] At least 10 resolved rounds on the scoreboard (keeper running since Friday).
 - [ ] `engine/keeper.log` shows a recent `resolved at` line.
 - [ ] The app open at the top, browser zoom 110–125%.
-- [ ] If the AI key is set, a round with ai_class > 0 shows the thin AI marks.
+- [ ] If a round has ai_class > 0, the thin AI marks show on the ladder. Most hours are class 1 (calm), so the marks are often close to the bars.
 - [ ] Time the take: under 2:50. The limit is strict.

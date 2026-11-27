@@ -10,12 +10,16 @@ each, so the chain itself shows whether the AI helps.
     2  elevated: notable news, possible volatility          x1.2
     3  critical: hack, regulation shock, macro event        x1.5
 
+Provider: Gemini when GEMINI_API_KEY is set (free tier is enough for one call
+an hour), otherwise Claude when ANTHROPIC_API_KEY is set, otherwise class 0.
+
     uv run python -m probity_engine.ai          # print class, reason, headlines
 """
 
 import json
 import os
 import time
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
@@ -29,6 +33,8 @@ FEEDS = [
 LOOKBACK_SECS = 12 * 3600
 MAX_HEADLINES = 40
 MODEL = "claude-opus-5-5"
+GEMINI_MODEL = "gemini-3.8-flash"
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 
 SYSTEM = """You assess short-term volatility risk for SOL (Solana) over the next few hours.
@@ -52,6 +58,13 @@ SCHEMA = {
     "additionalProperties": False,
 }
 
+# Gemini's JSON Schema subset is safest with a numeric range than an integer enum;
+# _parse still rejects anything outside 1..3.
+GEMINI_SCHEMA = {
+    **SCHEMA,
+    "properties": {**SCHEMA["properties"], "risk_class": {"type": "integer", "minimum": 1, "maximum": 3}},
+}
+
 
 @dataclass(frozen=True)
 class Assessment:
@@ -62,7 +75,7 @@ class Assessment:
 
 
 def _load_env() -> None:
-    """Read engine/.env (gitignored) so the keeper picks up ANTHROPIC_API_KEY."""
+    """Read engine/.env (gitignored) so the keeper picks up GEMINI_API_KEY / ANTHROPIC_API_KEY."""
     if not ENV_FILE.exists():
         return
     for line in ENV_FILE.read_text().splitlines():
@@ -98,23 +111,62 @@ def headlines(now: float | None = None) -> list[str]:
     return out[:MAX_HEADLINES]
 
 
-def classify(titles: list[str]) -> Assessment:
-    """Ask Claude for the risk class. Any failure -> class 0 (AI off)."""
-    _load_env()
-    if not titles:
-        return Assessment(0, "no recent headlines")
-    if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
-        return Assessment(0, "no Anthropic credentials (set ANTHROPIC_API_KEY in engine/.env)")
+def _parse(text: str, model: str) -> Assessment:
+    """Turn the model's JSON answer into an Assessment; anything off -> class 0."""
+    try:
+        data = json.loads(text)
+        risk = int(data["risk_class"])
+        if risk not in (1, 2, 3):
+            return Assessment(0, f"out-of-range class {risk}")
+        return Assessment(risk, str(data["reason"]), [str(h) for h in data["key_headlines"]], model)
+    except (ValueError, KeyError, TypeError):
+        return Assessment(0, "unreadable answer")
 
+
+def _user_message(titles: list[str]) -> str:
+    listing = "\n".join(f"- {t}" for t in titles)
+    return f"<headlines>\n{listing}\n</headlines>"
+
+
+def _classify_gemini(titles: list[str], key: str) -> Assessment:
+    """Gemini over plain REST (no extra dependency), JSON output constrained by SCHEMA."""
+    model = os.environ.get("GEMINI_MODEL", GEMINI_MODEL)
+    body = {
+        "system_instruction": {"parts": [{"text": SYSTEM}]},
+        "contents": [{"role": "user", "parts": [{"text": _user_message(titles)}]}],
+        "generationConfig": {"responseMimeType": "application/json", "responseJsonSchema": GEMINI_SCHEMA},
+    }
+    req = urllib.request.Request(
+        GEMINI_URL.format(model=model),
+        data=json.dumps(body).encode(),
+        headers={"content-type": "application/json", "x-goog-api-key": key},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            answer = json.load(resp)
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode(errors="replace")[:300]
+        return Assessment(0, f"Gemini API error {e.code}: {detail}")
+    except (urllib.error.URLError, TimeoutError) as e:
+        return Assessment(0, f"network error: {e}")
+
+    candidates = answer.get("candidates") or []
+    if not candidates or candidates[0].get("finishReason") != "STOP":
+        reason = candidates[0].get("finishReason") if candidates else answer.get("promptFeedback")
+        return Assessment(0, f"no answer ({reason})")
+    text = "".join(p.get("text", "") for p in candidates[0].get("content", {}).get("parts", []))
+    return _parse(text, answer.get("modelVersion", model))
+
+
+def _classify_claude(titles: list[str]) -> Assessment:
     import anthropic
 
-    listing = "\n".join(f"- {t}" for t in titles)
     try:
         response = anthropic.Anthropic().beta.messages.create(
             model=MODEL,
             max_tokens=2000,
             system=SYSTEM,
-            messages=[{"role": "user", "content": f"<headlines>\n{listing}\n</headlines>"}],
+            messages=[{"role": "user", "content": _user_message(titles)}],
             output_config={"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}},
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
@@ -127,11 +179,19 @@ def classify(titles: list[str]) -> Assessment:
     if response.stop_reason != "end_turn":
         return Assessment(0, f"no answer (stop_reason={response.stop_reason})")
     text = next((b.text for b in response.content if b.type == "text"), "")
-    try:
-        data = json.loads(text)
-        return Assessment(int(data["risk_class"]), data["reason"], list(data["key_headlines"]), response.model)
-    except (ValueError, KeyError):
-        return Assessment(0, "unreadable answer")
+    return _parse(text, response.model)
+
+
+def classify(titles: list[str]) -> Assessment:
+    """Ask an LLM for the risk class. Any failure -> class 0 (AI off)."""
+    _load_env()
+    if not titles:
+        return Assessment(0, "no recent headlines")
+    if key := os.environ.get("GEMINI_API_KEY"):
+        return _classify_gemini(titles, key)
+    if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
+        return _classify_claude(titles)
+    return Assessment(0, "no AI credentials (set GEMINI_API_KEY in engine/.env)")
 
 
 def assess() -> Assessment:

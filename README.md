@@ -23,7 +23,7 @@ Built for the [Dev3pack Global Hackathon](https://hack.dev3pack.xyz/) (Nov 27–
 | Solana program (Anchor): `initialize`, `add_asset`, `publish_forecast` | `programs/` | Done, tested |
 | Settlement: `resolve` with Pyth + Switchboard (when fresh) + attested exchange price, median, dispute, scoreboard | `programs/` | Live on devnet |
 | Resolver + keeper loop (settle the closed round, publish the next) | `engine/` | Running hourly |
-| Optional AI layer: headlines → Claude risk class → volatility multiplier (base forecast always published too) | `engine/` | Done, needs `ANTHROPIC_API_KEY` |
+| Optional AI layer: headlines → LLM risk class (Gemini free tier, or Claude) → volatility multiplier (base forecast always published too) | `engine/` | Done, needs `GEMINI_API_KEY` (or `ANTHROPIC_API_KEY`) in `engine/.env` |
 | Web app: live forecast ladder, track record vs. a fixed bell curve, every round with explorer links (reads devnet directly, no backend) | `app/` | Done |
 
 The core is pure statistics. The AI layer only widens or narrows the bands based on

@@ -143,9 +143,11 @@ function TrackRecord({ board, rounds }: { board: Scoreboard; rounds: Round[] }) 
   const base = board.brierBaseSum / 1e8 / board.resolved;
   const adjusted = board.brierAdjustedSum / 1e8 / board.resolved;
   const textbook = resolved.reduce((s, r) => s + brier(TEXTBOOK, r.winningBand), 0) / Math.max(1, resolved.length);
+  // The AI row only means something once the AI layer has run on a settled round.
+  const aiUsed = resolved.some((r) => r.aiClass !== 0);
   const rows = [
     { name: "Probity forecast", value: base, note: "stored on-chain" },
-    { name: "With the AI adjustment", value: adjusted, note: "stored on-chain" },
+    ...(aiUsed ? [{ name: "With the AI adjustment", value: adjusted, note: "stored on-chain" }] : []),
     { name: "Fixed bell curve", value: textbook, note: "baseline, computed here" },
   ];
   const worst = Math.max(...rows.map((r) => r.value), 0.01);
