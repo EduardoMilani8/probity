@@ -44,7 +44,7 @@ Configuração gravada no `initialize` (não há instrução para mudar): disput
 
 O ciclo fecha: o keeper roda em segundo plano (processo solto, sobrevive ao fechamento da sessão, mas não a um reboot).
 
-**Atenção à suspensão do notebook:** com a máquina suspensa nada roda, e a rodada que fechar nesse período vira disputada. Foi o que aconteceu com a das 19:00 de 27/11. O keeper agora dorme pelo relógio real e retoma sozinho ao acordar. Mas para acumular rodadas, a máquina precisa ficar acordada (ou o keeper precisa ir para um servidor). A cada hora, 20 s depois do fechamento, ele resolve a rodada que fechou e publica a próxima.
+**Atenção à suspensão do notebook:** com a máquina suspensa nada roda, e a rodada que fechar nesse período vira disputada. Foi o que aconteceu com a das 19:00 de 27/11. O keeper agora dorme pelo relógio real, tenta de novo em 1 min se algo falhar e roda sob `systemd-inhibit` (bloqueia a suspensão automática). **Fechar a tampa ainda suspende**, então deixe o notebook aberto e na tomada. A cada hora, 20 s depois do fechamento, ele resolve a rodada que fechou e publica a próxima.
 
 **Mudança de fontes (27/11):** o Switchboard morreu na devnet. Os 5.092 feeds clássicos estão parados há mais de 80 dias e o host público do Crossbar não tem mais DNS. O `resolve` agora lê o Switchboard só quando o feed está atualizado (caso da mainnet) e pula quando não está. A segunda fonte na devnet é a mediana de Binance, Coinbase e Kraken, assinada pela autoridade. O programa exige pelo menos 2 fontes e disputa a rodada se a diferença para o Pyth passar de 0,5%. Isso está explicado no README.
 
@@ -58,7 +58,7 @@ tail -30 engine/keeper.log
 Religar (por exemplo depois de um reboot):
 
 ```bash
-cd engine && setsid nohup env PYTHONUNBUFFERED=1 uv run python -m probity_engine.keeper >> keeper.log 2>&1 < /dev/null &
+engine/run_keeper.sh   # segura um bloqueio de suspensão enquanto roda
 ```
 
 ## Próximos passos, em ordem

@@ -104,11 +104,15 @@ async def resolve_due(client: AsyncClient, dry_run: bool = False) -> int:
     """Settle every open round whose close has passed. Returns how many were tried."""
     now = int(time.time())
     due = [r for r in await all_rounds(client) if r.status == "open" and r.close_ts <= now]
+    failed = 0
     for r in due:
         try:
             await settle(client, r, dry_run)
         except Exception as e:  # one bad round must not block the others
+            failed += 1
             print(f"round {r.key} failed: {e!r}")
+    if failed:
+        raise RuntimeError(f"{failed} of {len(due)} round(s) failed to settle")
     return len(due)
 
 
