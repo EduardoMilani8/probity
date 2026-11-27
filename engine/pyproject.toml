@@ -4,6 +4,8 @@ version = "0.1.0"
 description = "Forecast engine for Probity: volatility models and price-band probabilities"
 requires-python = ">=3.11"
 dependencies = [
+    "arch>=9.0.0",
+    "numpy>=2.4.6",
     "solana>=0.42.0",
     "solders>=0.29.0",
 ]

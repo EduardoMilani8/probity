@@ -50,3 +50,40 @@ def scale_to_horizon(sigma_per_period: float, periods: int) -> float:
     """Volatility grows with the square root of time (independent returns).
     E.g. hourly sigma -> daily sigma: scale_to_horizon(s, 24)."""
     return sigma_per_period * sqrt(periods)
+
+
+def ewma_path(returns: list[float], lam: float = DEFAULT_LAMBDA) -> list[float]:
+    """EWMA sigma forecast in force BEFORE each return, same seed as
+    `ewma_volatility`. Used to standardize past returns (z = r / sigma)."""
+    if not returns:
+        raise ValueError("need at least one return")
+    seed = returns[:SEED_WINDOW]
+    var = sum(r * r for r in seed) / len(seed)
+    path = []
+    for r in returns:
+        path.append(sqrt(var))
+        var = lam * var + (1 - lam) * r * r
+    return path
+
+
+def garch_volatility(returns: list[float]) -> float:
+    """GARCH(1,1) one-step-ahead sigma, zero mean, normal errors.
+
+    var_t = omega + alpha * r_{t-1}^2 + beta * var_{t-1}
+
+    Unlike EWMA (which is GARCH with omega = 0 and alpha + beta = 1), the
+    variance is pulled back toward its long-run level omega / (1 - alpha - beta),
+    so a shock fades instead of persisting forever. Falls back to EWMA if the
+    optimizer fails to converge.
+    """
+    from arch import arch_model  # heavy import, only when used
+
+    scaled = [r * 100 for r in returns]  # arch's optimizer prefers percent returns
+    try:
+        res = arch_model(scaled, mean="Zero", vol="GARCH", p=1, q=1, dist="normal", rescale=False).fit(disp="off")
+        if res.convergence_flag != 0:
+            raise RuntimeError("GARCH did not converge")
+        var = float(res.forecast(horizon=1, reindex=False).variance.values[-1, 0])
+        return sqrt(var) / 100
+    except Exception:
+        return ewma_volatility(returns)

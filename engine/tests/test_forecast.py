@@ -69,3 +69,30 @@ def test_parse_pyth_account():
     p = parse_pyth_account(d)
     assert p.price == pytest.approx(73.1479504)
     assert p.publish_time == 1_795_781_764
+
+
+def test_ensemble_models_each_sum_and_are_reproducible():
+    closes = walk(800, 0.01)
+    f1 = build_forecast(closes, 100.0, now_ts=0, close_ts=3600)
+    f2 = build_forecast(closes, 100.0, now_ts=0, close_ts=3600)
+    assert set(f1.models) == {"ewma", "garch", "bootstrap"}
+    for probs in f1.models.values():
+        assert sum(probs) == BPS_TOTAL
+    assert f1.probs_base == f2.probs_base  # bootstrap seeded by close_ts
+    assert f1.sigma_garch > 0
+
+
+def test_bootstrap_sees_fat_tails():
+    # Same variance as a Gaussian, but mostly calm with rare big jumps:
+    # more mass near the center AND beyond 3 sigma than the log-normal gives.
+    from probity_engine.bands import band_probabilities
+    from probity_engine.ensemble import bootstrap_probabilities
+
+    rng = random.Random(7)
+    z = tuple(rng.gauss(0, 1) if rng.random() > 0.05 else rng.gauss(0, 4) for _ in range(5000))
+    s = 0.01
+    edges = [100 * math.exp(k * s) for k in (-3, -0.5, 0.5, 3)]
+    boot = bootstrap_probabilities(100.0, s, 1.0, edges, z, seed=1)
+    normal = band_probabilities(100.0, s, edges)
+    assert boot[2] > normal[2]
+    assert boot[0] + boot[4] > 2 * (normal[0] + normal[4])

@@ -3,8 +3,9 @@
 Why two volatilities:
 - The band EDGES come from the long-run volatility (all history). They are a
   stable ruler: "a normal move" vs "a big move" for this asset.
-- The PROBABILITIES come from the short-run EWMA volatility. On a calm day the
-  middle band gets more than 68%; on a turbulent day, less.
+- The PROBABILITIES come from short-run models (EWMA, GARCH, bootstrap; see
+  ensemble.py), averaged. On a calm day the middle band gets more than 68%;
+  on a turbulent day, less.
 If both used the same sigma, every forecast would be 2.3/13.6/68.3/13.6/2.3%
 and the scoreboard would measure nothing.
 """
@@ -13,8 +14,9 @@ from dataclasses import dataclass
 from math import exp, sqrt
 from statistics import pstdev
 
-from .bands import EDGE_SIGMAS, band_probabilities, to_basis_points
-from .volatility import ewma_volatility, log_returns
+from . import ensemble
+from .bands import EDGE_SIGMAS, to_basis_points
+from .volatility import log_returns
 
 PRICE_SCALE = 10**8  # on-chain integers with expo -8
 
@@ -29,9 +31,11 @@ class Forecast:
     sigma_short: float  # EWMA, for the horizon
     sigma_long: float  # long-run, for the horizon
     edges: list[float]
-    probs_base: list[int]  # basis points
+    probs_base: list[int]  # basis points, ensemble
     probs_adjusted: list[int]
     ai_class: int
+    sigma_garch: float = 0.0  # GARCH(1,1), for the horizon
+    models: dict | None = None  # per-model probabilities (bps), for audit
 
     def onchain_edges(self) -> list[int]:
         return [round(e * PRICE_SCALE) for e in self.edges]
@@ -54,22 +58,28 @@ def build_forecast(
 
     returns = log_returns(hourly_closes)
     hours = (close_ts - now_ts) / 3600
-    sigma_short = ewma_volatility(returns) * sqrt(hours)
     sigma_long = pstdev(returns) * sqrt(hours)
-
     edges = [open_price * exp(k * sigma_long) for k in EDGE_SIGMAS]
-    base = band_probabilities(open_price, sigma_short, edges)
-    adjusted = band_probabilities(open_price, sigma_short * AI_MULTIPLIERS[ai_class], edges)
+
+    fitted = ensemble.fit(returns)
+    base = ensemble.model_probabilities(open_price, hours, edges, fitted, seed=close_ts)
+    if ai_class == 0:
+        adjusted = base
+    else:
+        mult = AI_MULTIPLIERS[ai_class]
+        adjusted = ensemble.model_probabilities(open_price, hours, edges, fitted, seed=close_ts, multiplier=mult)
 
     return Forecast(
         close_ts=close_ts,
         open_price=open_price,
-        sigma_short=sigma_short,
+        sigma_short=fitted.ewma * sqrt(hours),
         sigma_long=sigma_long,
         edges=edges,
-        probs_base=to_basis_points(base),
-        probs_adjusted=to_basis_points(adjusted),
+        probs_base=to_basis_points(base["ensemble"]),
+        probs_adjusted=to_basis_points(adjusted["ensemble"]),
         ai_class=ai_class,
+        sigma_garch=fitted.garch * sqrt(hours),
+        models={k: to_basis_points(v) for k, v in base.items() if k != "ensemble"},
     )
 
 
