@@ -3,7 +3,8 @@
 # auto-suspend while it runs (closing the lid can still suspend it).
 # Output goes to engine/keeper.log.
 cd "$(dirname "$0")"
-if pgrep -f "venv/bin/python -m probity_engine.keeper" > /dev/null; then
+# Anchored so it matches the python process, not a shell whose command line mentions it.
+if pgrep -f '^/\S*/\.venv/bin/python -m probity_engine\.keeper' > /dev/null; then
   echo "keeper already running"; exit 0
 fi
 setsid nohup systemd-inhibit --what=sleep:idle --who=probity-keeper \
