@@ -13,7 +13,7 @@ from pathlib import Path
 
 from solana.rpc.async_api import AsyncClient
 
-from . import chain, data
+from . import ai, chain, data
 from .forecast import Forecast, build_forecast, next_close
 
 SYMBOL = "SOL"
@@ -38,7 +38,7 @@ def describe(f: Forecast) -> str:
     return "\n".join(lines)
 
 
-async def publish_once(client: AsyncClient, dry_run: bool, ai_class: int = 0) -> None:
+async def publish_once(client: AsyncClient, dry_run: bool, use_ai: bool = True) -> None:
     now = int(time.time())
     close_ts = next_close(now, chain.MIN_LEAD_SECS)
     round_key = chain.round_pda(chain.asset_pda(SYMBOL), close_ts)
@@ -51,8 +51,10 @@ async def publish_once(client: AsyncClient, dry_run: bool, ai_class: int = 0) ->
         raise RuntimeError(f"Pyth price is {now - pyth.publish_time}s old, refusing to publish")
 
     closes = await asyncio.to_thread(data.hourly_closes, BINANCE_SYMBOL)
-    f = build_forecast(closes, pyth.price, now, close_ts, ai_class)
+    assessment = await asyncio.to_thread(ai.assess) if use_ai else ai.Assessment(0, "disabled with --no-ai")
+    f = build_forecast(closes, pyth.price, now, close_ts, assessment.risk_class)
     print(describe(f))
+    print(f"AI class {assessment.risk_class}: {assessment.reason}")
     if dry_run:
         print("dry run: not sent")
         return
@@ -65,7 +67,9 @@ async def publish_once(client: AsyncClient, dry_run: bool, ai_class: int = 0) ->
     sig = await chain.send(client, payer, ix)
     print(f"published round {round_key}\n  tx {sig}")
     with LOG_FILE.open("a") as log:
-        log.write(json.dumps({"round": str(round_key), "tx": sig, "published_at": now, **f.__dict__}) + "\n")
+        record = {"round": str(round_key), "tx": sig, "published_at": now, **f.__dict__}
+        record["ai"] = assessment.__dict__
+        log.write(json.dumps(record) + "\n")
 
 
 async def sleep_until(wall_ts: float) -> None:
@@ -84,12 +88,13 @@ async def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--loop", action="store_true", help="publish every hour")
+    p.add_argument("--no-ai", action="store_true", help="skip the AI risk class (class 0)")
     args = p.parse_args()
 
     async with AsyncClient(chain.DEVNET_RPC) as client:
         while True:
             try:
-                await publish_once(client, args.dry_run)
+                await publish_once(client, args.dry_run, use_ai=not args.no_ai)
             except Exception as e:  # keep the loop alive through RPC/API hiccups
                 if not args.loop:
                     raise
