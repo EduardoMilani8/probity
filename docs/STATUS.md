@@ -38,7 +38,8 @@ Testes: 26 em Rust (`cargo test`) e 29 em Python (`cd engine && uv run pytest`),
 | Switchboard SOL/USD | `HXSrzJb8yiumcFpXTU2bBYptd1ZimUnwpqzzCQB2am19` |
 | 1ª rodada (27/11 13:00 UTC) — disputada, perdeu a janela | `5z1vTqpWe9R7Tjm4i46m9jsqwhjSHSnEseuPZSMA7okv` |
 | Rodada 27/11 19:00 UTC — disputada (máquina suspensa) | `7yVtgcVKFvtPj8rKYFkQUu83WVB4F3KzhxBwmLUMFny7` |
-| Rodada 27/11 22:00 UTC | `3TBp83ab51fZhQALpf4pKNPXF6795WeYYJWhs3sAjNQJ` |
+| Rodada 27/11 22:00 UTC — **1ª resolvida** a $71,8738, faixa do meio (53,6%); Pyth e corretoras a 0,3 bps | `3TBp83ab51fZhQALpf4pKNPXF6795WeYYJWhs3sAjNQJ` |
+| Rodada 27/11 23:00 UTC — 1ª com o ensemble | `FE5w14CJcSVf8vwxTL7kNpFXnJ2DD8xnrPn4J6uk7EDd` |
 
 Carteira de devnet (autoridade e upgrade authority): `6x41CHpcqZ8yPH6BfnwH1jyqC4YKiKZEmGGsTkr1qUeP`, chave em `~/.config/solana/id.json`. Saldo após o deploy: cerca de 3,7 SOL.
 
@@ -68,10 +69,9 @@ engine/stop_keeper.sh
 
 ## Próximos passos, em ordem
 
-1. Conferir a primeira rodada resolvida de verdade (27/11 22:00 UTC).
-2. **Chave da Anthropic** para a IA: criar `engine/.env` com `ANTHROPIC_API_KEY=...` (arquivo fora do git). O keeper lê a cada hora, sem reiniciar.
-3. Deixar o keeper rodando até domingo (notebook aberto, na tomada) para ter rodadas no placar.
-4. Gravar o vídeo seguindo `docs/DEMO.md` e submeter no painel do Dev3pack (conferir valores das trilhas na aba Prizes).
+1. **Chave da Anthropic** para a IA: criar `engine/.env` com `ANTHROPIC_API_KEY=...` (arquivo fora do git). O keeper lê a cada hora, sem reiniciar.
+2. Deixar o keeper rodando até domingo (notebook aberto, na tomada) para ter rodadas no placar.
+3. Gravar o vídeo seguindo `docs/DEMO.md` e submeter no painel do Dev3pack (conferir valores das trilhas na aba Prizes).
 
 ## Para retomar
 
