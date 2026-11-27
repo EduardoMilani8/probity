@@ -21,7 +21,7 @@ Especificação completa: [Probity — Especificação Técnica](https://claude.
 | Keeper: a cada hora resolve a rodada que fechou e publica a próxima | **Rodando** em segundo plano | `engine/probity_engine/keeper.py`, log em `engine/keeper.log` |
 | Ensemble: EWMA + GARCH(1,1) + bootstrap filtrado (semente = horário de fechamento) | Pronto, no ar | `engine/probity_engine/ensemble.py` |
 | Camada de IA: manchetes (Cointelegraph, Decrypt) → Claude → classe de risco 1–3; sem chave = classe 0 | Pronta, **falta a chave** | `engine/probity_engine/ai.py` |
-| Site: escada de preço com preço ao vivo, placar vs. curva de sino fixa, todas as rodadas | Pronto, roda local | `app/` |
+| Site: escada de preço com preço ao vivo, placar vs. curva de sino fixa, todas as rodadas | **No ar:** https://eduardomilani8.github.io/probity/ (deploy automático a cada push em `app/`) | `app/` |
 | Roteiro do vídeo (2:30) | Pronto | `docs/DEMO.md` |
 
 Testes: 26 em Rust (`cargo test`) e 29 em Python (`cd engine && uv run pytest`), todos passando.
@@ -70,9 +70,8 @@ engine/stop_keeper.sh
 
 1. Conferir a primeira rodada resolvida de verdade (27/11 22:00 UTC).
 2. **Chave da Anthropic** para a IA: criar `engine/.env` com `ANTHROPIC_API_KEY=...` (arquivo fora do git). O keeper lê a cada hora, sem reiniciar.
-3. **Publicar o site** (Vercel, Netlify ou GitHub Pages): `cd app && npm run build`, subir `app/dist`. Precisa da conta do Eduardo.
-4. Deixar o keeper rodando até domingo (notebook aberto, na tomada) para ter rodadas no placar.
-5. Gravar o vídeo seguindo `docs/DEMO.md` e submeter no painel do Dev3pack (conferir valores das trilhas na aba Prizes).
+3. Deixar o keeper rodando até domingo (notebook aberto, na tomada) para ter rodadas no placar.
+4. Gravar o vídeo seguindo `docs/DEMO.md` e submeter no painel do Dev3pack (conferir valores das trilhas na aba Prizes).
 
 ## Para retomar
 

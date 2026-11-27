@@ -1,6 +1,6 @@
 # Probity
 
-**Verifiable crypto forecasts on Solana.**
+**Verifiable crypto forecasts on Solana.** Live: [eduardomilani8.github.io/probity](https://eduardomilani8.github.io/probity/)
 
 Probity publishes, before the daily close, the probability that a crypto asset
 (SOL, BTC, ETH) closes inside each of five price bands. Every forecast is written
@@ -60,6 +60,8 @@ uv run python -m probity_engine.chain status   # check on-chain accounts
 ```
 
 ## Web app
+
+Live at **https://eduardomilani8.github.io/probity/**, deployed by `.github/workflows/pages.yml` on every push that touches `app/`.
 
 ```bash
 cd app && npm install && npm run dev   # http://localhost:5173
