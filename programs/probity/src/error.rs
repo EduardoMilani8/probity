@@ -32,6 +32,8 @@ pub enum ProbityError {
     TooEarlyToResolve,
     #[msg("Oracle price is not from the close window")]
     StalePrice,
-    #[msg("Only the authority may supply a DEX price")]
-    DexPriceNotAllowed,
+    #[msg("Only the authority may supply an attested price")]
+    AttestedPriceNotAllowed,
+    #[msg("Need at least two independent price sources to settle")]
+    NotEnoughSources,
 }

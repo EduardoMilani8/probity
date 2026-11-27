@@ -211,10 +211,10 @@ fn set_oracles(env: &mut Env, close: i64, pyth_usd: f64, sb_usd: f64) {
     put(&mut env.svm, sb, SWITCHBOARD_DEVNET_ID, fixtures::switchboard_account(sb_value, slot));
 }
 
-fn resolve(env: &mut Env, signer: &Keypair, round: Pubkey, dex_price: Option<u64>) -> Result<(), String> {
+fn resolve(env: &mut Env, signer: &Keypair, round: Pubkey, attested_price: Option<u64>) -> Result<(), String> {
     let ix = Instruction::new_with_bytes(
         probity::id(),
-        &probity::instruction::Resolve { dex_price }.data(),
+        &probity::instruction::Resolve { attested_price }.data(),
         probity::accounts::Resolve {
             caller: signer.pubkey(),
             config: env.config,
@@ -310,7 +310,7 @@ fn rejects_price_published_before_close() {
 }
 
 #[test]
-fn only_authority_can_add_dex_price() {
+fn only_authority_can_add_attested_price() {
     let mut env = setup();
     let (round, close) = round_at_close(&mut env);
     set_oracles(&mut env, close, 181.00, 181.20);
@@ -322,4 +322,50 @@ fn only_authority_can_add_dex_price() {
     resolve(&mut env, &authority, round, Some(18_115_000_000)).expect("authority resolve");
     let r: Round = read(&env.svm, &round);
     assert_eq!(r.final_price, 18_115_000_000); // median of 3
+}
+
+/// Like the devnet today: Pyth is fresh, the Switchboard feed hasn't been cranked in ages.
+fn set_oracles_stale_switchboard(env: &mut Env, close: i64, pyth_usd: f64) {
+    set_oracles(env, close, pyth_usd, pyth_usd);
+    let sb = env.sb_feed;
+    put(&mut env.svm, sb, SWITCHBOARD_DEVNET_ID, fixtures::switchboard_account(usd(pyth_usd) as i128 * 10i128.pow(10), 1));
+}
+
+#[test]
+fn stale_switchboard_is_skipped_and_attested_price_is_second_source() {
+    let mut env = setup();
+    let (round, close) = round_at_close(&mut env);
+    set_oracles_stale_switchboard(&mut env, close, 181.00);
+    let authority = env.authority.insecure_clone();
+    resolve(&mut env, &authority, round, Some(18_120_000_000)).expect("resolve");
+
+    let r: Round = read(&env.svm, &round);
+    assert_eq!(r.status, RoundStatus::Resolved);
+    assert_eq!(r.final_price, 18_110_000_000); // median(Pyth 181.00, attested 181.20)
+    let s: Scoreboard = read(&env.svm, &env.scoreboard);
+    assert_eq!(s.resolved_rounds, 1);
+}
+
+#[test]
+fn pyth_alone_is_not_enough() {
+    let mut env = setup();
+    let (round, close) = round_at_close(&mut env);
+    set_oracles_stale_switchboard(&mut env, close, 181.00);
+    let authority = env.authority.insecure_clone();
+    let err = resolve(&mut env, &authority, round, None).unwrap_err();
+    let code = u32::from(probity::error::ProbityError::NotEnoughSources);
+    assert!(err.contains(&format!("Custom({code})")), "{err}");
+    let r: Round = read(&env.svm, &round);
+    assert_eq!(r.status, RoundStatus::Open); // still settleable with a second source
+}
+
+#[test]
+fn attested_price_far_from_pyth_disputes_the_round() {
+    let mut env = setup();
+    let (round, close) = round_at_close(&mut env);
+    set_oracles_stale_switchboard(&mut env, close, 181.00);
+    let authority = env.authority.insecure_clone();
+    resolve(&mut env, &authority, round, Some(18_300_000_000)).expect("resolve"); // ~110 bps off
+    let r: Round = read(&env.svm, &round);
+    assert_eq!(r.status, RoundStatus::Disputed);
 }

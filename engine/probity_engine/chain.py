@@ -11,6 +11,7 @@ import hashlib
 import json
 import struct
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 from solana.rpc.async_api import AsyncClient
@@ -118,6 +119,63 @@ def ix_publish_forecast(
         _meta(SYSTEM_PROGRAM_ID),
     ]
     return Instruction(PROGRAM_ID, data, accounts)
+
+
+def ix_resolve(
+    caller: Pubkey, symbol: str, close_ts: int, attested_price: int | None = None,
+    pyth: Pubkey = PYTH_SOL_USD, switchboard: Pubkey = SWITCHBOARD_SOL_USD,
+) -> Instruction:
+    opt = b"\x00" if attested_price is None else b"\x01" + struct.pack("<Q", attested_price)
+    asset = asset_pda(symbol)
+    accounts = [
+        _meta(caller, signer=True),
+        _meta(config_pda()),
+        _meta(asset),
+        _meta(round_pda(asset, close_ts), writable=True),
+        _meta(scoreboard_pda(asset), writable=True),
+        _meta(pyth),
+        _meta(switchboard),
+    ]
+    return Instruction(PROGRAM_ID, discriminator("resolve") + opt, accounts)
+
+
+# Round account layout (programs/probity/src/state.rs), after the 8-byte discriminator.
+ROUND_STATUS = ("open", "resolved", "disputed")
+
+
+@dataclass(frozen=True)
+class RoundInfo:
+    key: Pubkey
+    asset: Pubkey
+    close_ts: int
+    open_price: int
+    edges: tuple[int, ...]
+    probs_base: tuple[int, ...]
+    probs_adjusted: tuple[int, ...]
+    status: str
+    final_price: int
+    winning_band: int
+
+
+def account_discriminator(name: str) -> bytes:
+    return hashlib.sha256(f"account:{name}".encode()).digest()[:8]
+
+
+def parse_round(key: Pubkey, data: bytes) -> RoundInfo:
+    if data[:8] != account_discriminator("Round"):
+        raise ValueError("not a Round account")
+    asset = Pubkey.from_bytes(data[8:40])
+    close_ts, _published, open_price, _expo = struct.unpack_from("<qqQi", data, 40)
+    edges = struct.unpack_from("<4Q", data, 68)
+    base = struct.unpack_from("<5H", data, 100)
+    adjusted = struct.unpack_from("<5H", data, 110)
+    _ai, status, final_price, band = struct.unpack_from("<BBQB", data, 120)
+    return RoundInfo(key, asset, close_ts, open_price, edges, base, adjusted, ROUND_STATUS[status], final_price, band)
+
+
+async def fetch_round(client: AsyncClient, key: Pubkey) -> RoundInfo | None:
+    info = (await client.get_account_info(key)).value
+    return None if info is None else parse_round(key, bytes(info.data))
 
 
 def load_keypair(path: str = "~/.config/solana/id.json") -> Keypair:

@@ -56,3 +56,31 @@ async def pyth_price(client, account) -> PythPrice:
         raise RuntimeError(f"Pyth account {account} not found")
     data = info.data if isinstance(info.data, bytes) else base64.b64decode(info.data[0])
     return parse_pyth_account(bytes(data))
+
+
+# Spot prices for the attested second source. USDT is treated as USD; a depeg
+# big enough to matter would push the spread past the dispute limit anyway.
+EXCHANGES = {
+    "binance": ("https://api.binance.com/api/v3/ticker/price?symbol=SOLUSDT", lambda j: j["price"]),
+    "coinbase": ("https://api.coinbase.com/v2/prices/SOL-USD/spot", lambda j: j["data"]["amount"]),
+    "kraken": ("https://api.kraken.com/0/public/Ticker?pair=SOLUSD", lambda j: next(iter(j["result"].values()))["c"][0]),
+}
+
+
+def median(values: list[float]) -> float:
+    s = sorted(values)
+    mid = len(s) // 2
+    return s[mid] if len(s) % 2 else (s[mid - 1] + s[mid]) / 2
+
+
+def exchange_prices() -> dict[str, float]:
+    """Current SOL spot price per exchange; exchanges that fail are left out."""
+    prices = {}
+    for name, (url, pick) in EXCHANGES.items():
+        try:
+            p = float(pick(_get_json(url)))
+        except Exception:
+            continue
+        if p > 0:
+            prices[name] = p
+    return prices

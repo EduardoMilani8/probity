@@ -10,7 +10,7 @@ use crate::{
 
 #[derive(Accounts)]
 pub struct Resolve<'info> {
-    /// Anyone can settle a round; only the authority may add a DEX price.
+    /// Anyone can settle a round; only the authority may add an attested price.
     pub caller: Signer<'info>,
     #[account(seeds = [CONFIG_SEED], bump = config.bump)]
     pub config: Account<'info, Config>,
@@ -41,8 +41,9 @@ pub struct RoundResolved {
     pub round: Pubkey,
     pub status: RoundStatus,
     pub pyth_price: u64,
-    pub switchboard_price: u64,
-    pub dex_price: Option<u64>,
+    /// `None` when the Switchboard feed was not fresh and was left out.
+    pub switchboard_price: Option<u64>,
+    pub attested_price: Option<u64>,
     pub final_price: u64,
     pub spread_bps: u64,
     pub winning_band: u8,
@@ -50,16 +51,16 @@ pub struct RoundResolved {
     pub brier_adjusted: u64,
 }
 
-pub fn handle_resolve(ctx: Context<Resolve>, dex_price: Option<u64>) -> Result<()> {
+pub fn handle_resolve(ctx: Context<Resolve>, attested_price: Option<u64>) -> Result<()> {
     let clock = Clock::get()?;
     let round = &mut ctx.accounts.round;
     require!(round.status == RoundStatus::Open, ProbityError::RoundNotOpen);
     require!(clock.unix_timestamp >= round.close_ts, ProbityError::TooEarlyToResolve);
-    if dex_price.is_some() {
+    if attested_price.is_some() {
         require_keys_eq!(
             ctx.accounts.caller.key(),
             ctx.accounts.config.authority,
-            ProbityError::DexPriceNotAllowed
+            ProbityError::AttestedPriceNotAllowed
         );
     }
 
@@ -73,8 +74,8 @@ pub fn handle_resolve(ctx: Context<Resolve>, dex_price: Option<u64>) -> Result<(
             round: round.key(),
             status: round.status,
             pyth_price: 0,
-            switchboard_price: 0,
-            dex_price,
+            switchboard_price: None,
+            attested_price,
             final_price: 0,
             spread_bps: 0,
             winning_band: 0,
@@ -84,7 +85,7 @@ pub fn handle_resolve(ctx: Context<Resolve>, dex_price: Option<u64>) -> Result<(
         return Ok(());
     }
 
-    // Pyth: published inside [close, close + window].
+    // Pyth (required): published inside [close, close + window].
     let pyth = oracles::parse_pyth(&ctx.accounts.pyth_price.try_borrow_data()?)?;
     require!(
         pyth.publish_time >= round.close_ts && pyth.publish_time <= round.close_ts + PRICE_WINDOW_SECS,
@@ -92,25 +93,29 @@ pub fn handle_resolve(ctx: Context<Resolve>, dex_price: Option<u64>) -> Result<(
     );
     let pyth_price = oracles::rescale(pyth.price as i128, pyth.expo, round.price_expo)?;
 
-    // Switchboard: owned by the On-Demand program, result recent.
+    // Switchboard (optional): must be the real program's account, but a stale
+    // feed is skipped instead of failing — pull feeds only move when cranked.
     let sb_owner = *ctx.accounts.switchboard_feed.owner;
     require!(
         sb_owner == SWITCHBOARD_DEVNET_ID || sb_owner == SWITCHBOARD_MAINNET_ID,
         ProbityError::WrongOracleOwner
     );
     let sb = oracles::parse_switchboard(&ctx.accounts.switchboard_feed.try_borrow_data()?)?;
-    require!(
-        sb.slot > 0 && clock.slot.saturating_sub(sb.slot) <= SWITCHBOARD_MAX_STALE_SLOTS,
-        ProbityError::StalePrice
-    );
-    let sb_price = oracles::rescale(sb.value, -oracles::SWITCHBOARD_PRECISION, round.price_expo)?;
+    let sb_fresh = sb.slot > 0 && clock.slot.saturating_sub(sb.slot) <= SWITCHBOARD_MAX_STALE_SLOTS;
+    let switchboard_price = if sb_fresh {
+        Some(oracles::rescale(sb.value, -oracles::SWITCHBOARD_PRECISION, round.price_expo)?)
+    } else {
+        None
+    };
 
     // Median of the sources; disputed if they disagree too much.
-    let mut prices = vec![pyth_price, sb_price];
-    if let Some(p) = dex_price {
+    let mut prices = vec![pyth_price];
+    prices.extend(switchboard_price);
+    if let Some(p) = attested_price {
         require!(p > 0, ProbityError::InvalidOraclePrice);
         prices.push(p);
     }
+    require!(prices.len() >= 2, ProbityError::NotEnoughSources);
     let spread = spread_bps(&prices);
     let final_price = median(&mut prices);
 
@@ -136,8 +141,8 @@ pub fn handle_resolve(ctx: Context<Resolve>, dex_price: Option<u64>) -> Result<(
         round: round.key(),
         status,
         pyth_price,
-        switchboard_price: sb_price,
-        dex_price,
+        switchboard_price,
+        attested_price,
         final_price,
         spread_bps: spread,
         winning_band: band,

@@ -22,3 +22,5 @@ id.json
 .surfpool/
 *-keypair.json
 engine/forecasts.jsonl
+engine/resolutions.jsonl
+engine/keeper.log
