@@ -1,6 +1,7 @@
 pub mod constants;
 pub mod error;
 pub mod instructions;
+pub mod oracles;
 pub mod scoring;
 pub mod state;
 
@@ -38,5 +39,12 @@ pub mod probity {
     /// Write a forecast on-chain before the close. Cannot be edited afterwards.
     pub fn publish_forecast(ctx: Context<PublishForecast>, args: ForecastArgs) -> Result<()> {
         crate::instructions::publish_forecast::handle_publish_forecast(ctx, args)
+    }
+
+    /// Settle a round after the close: reads Pyth and Switchboard (plus an
+    /// optional DEX price from the authority), takes the median, scores the
+    /// forecast or marks it disputed. Anyone can call it.
+    pub fn resolve(ctx: Context<Resolve>, dex_price: Option<u64>) -> Result<()> {
+        crate::instructions::resolve::handle_resolve(ctx, dex_price)
     }
 }

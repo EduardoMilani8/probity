@@ -20,3 +20,11 @@ pub const BPS_TOTAL: u16 = 10_000;
 pub const MAX_SYMBOL_LEN: usize = 10;
 /// Highest AI risk class: 0 = AI off, 1 = calm, 2 = agitated, 3 = critical.
 pub const MAX_AI_CLASS: u8 = 3;
+
+/// Pyth price must be published within this many seconds after the close.
+pub const PRICE_WINDOW_SECS: i64 = 300;
+/// After this many seconds past the close, a round can only end as disputed
+/// (the oracles no longer hold the closing price).
+pub const RESOLVE_WINDOW_SECS: i64 = 600;
+/// Max age of the Switchboard result, in slots (~400 ms each, so ~5 min).
+pub const SWITCHBOARD_MAX_STALE_SLOTS: u64 = 750;

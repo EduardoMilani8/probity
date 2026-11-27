@@ -16,4 +16,22 @@ pub enum ProbityError {
     InvalidSymbol,
     #[msg("Opening price must be positive")]
     InvalidPrice,
+    #[msg("Oracle account data is malformed")]
+    InvalidOracleAccount,
+    #[msg("Pyth update is not fully verified")]
+    OracleNotFullyVerified,
+    #[msg("Oracle price is zero, negative or out of range")]
+    InvalidOraclePrice,
+    #[msg("Oracle account is not owned by the oracle program")]
+    WrongOracleOwner,
+    #[msg("Oracle account is not the feed registered for this asset")]
+    WrongOracleFeed,
+    #[msg("Round is not open")]
+    RoundNotOpen,
+    #[msg("Round cannot be resolved before its close time")]
+    TooEarlyToResolve,
+    #[msg("Oracle price is not from the close window")]
+    StalePrice,
+    #[msg("Only the authority may supply a DEX price")]
+    DexPriceNotAllowed,
 }
