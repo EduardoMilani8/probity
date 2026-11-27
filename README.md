@@ -19,12 +19,12 @@ Built for the [Dev3pack Global Hackathon](https://hack.dev3pack.xyz/) (Nov 27–
 | Part | Folder | Status |
 |---|---|---|
 | Forecast engine: EWMA → 5 probability bands, hourly publisher | `engine/` | Live on devnet |
-| GARCH, bootstrap, ensemble | `engine/` | Next |
+| Ensemble: EWMA, GARCH(1,1), filtered bootstrap | `engine/` | Live on devnet |
 | Solana program (Anchor): `initialize`, `add_asset`, `publish_forecast` | `programs/` | Done, tested |
 | Settlement: `resolve` with Pyth + Switchboard (when fresh) + attested exchange price, median, dispute, scoreboard | `programs/` | Live on devnet |
 | Resolver + keeper loop (settle the closed round, publish the next) | `engine/` | Running hourly |
-| Optional AI layer (news → risk class → volatility multiplier) | `engine/` | Planned |
-| Front-end (Next.js): forecast, scoreboard, audit | `app/` | Planned |
+| Optional AI layer: headlines → Claude risk class → volatility multiplier (base forecast always published too) | `engine/` | Done, needs `ANTHROPIC_API_KEY` |
+| Web app: live forecast ladder, track record vs. a fixed bell curve, every round with explorer links (reads devnet directly, no backend) | `app/` | Done |
 
 The core is pure statistics. The AI layer only widens or narrows the bands based on
 the day's news, and both forecasts (base and AI-adjusted) go on-chain so the
@@ -59,6 +59,16 @@ cd engine
 uv run python -m probity_engine.chain status   # check on-chain accounts
 ```
 
+## Web app
+
+```bash
+cd app && npm install && npm run dev   # http://localhost:5173
+npm run build                          # static files in app/dist, deploy anywhere
+```
+
+The page reads the program accounts, the scoreboard and the Pyth price straight
+from devnet over JSON-RPC, so what it shows is exactly what is on-chain.
+
 ## Publishing forecasts
 
 ```bash
@@ -68,6 +78,8 @@ uv run python -m probity_engine.publisher             # publish the next hourly 
 uv run python -m probity_engine.publisher --loop      # keep publishing every hour
 uv run python -m probity_engine.resolver              # settle every round that has closed
 uv run python -m probity_engine.keeper                # both, every hour (what runs on devnet)
+./run_keeper.sh                                       # same, detached, holding a sleep inhibitor
+uv run python -m probity_engine.ai                    # show the AI risk class for the current headlines
 ```
 
 Band edges come from the long-run volatility (a stable ruler); probabilities come
@@ -100,6 +112,7 @@ during the event. To be transparent:
 | | Devnet deploy, Python chain client, SOL registered with real Pyth and Switchboard feeds (Nov 27) |
 | | Hourly forecast publisher, first forecast on devnet (Nov 27) |
 | | Resolver and keeper loop; Switchboard made optional, attested exchange price as second source (Nov 27) |
+| | Ensemble (GARCH, bootstrap), AI risk layer, web app (Nov 27) |
 | Repository setup, README | Solana program: accounts, `initialize`, `add_asset`, `publish_forecast`, scoring math (Nov 27) |
 | Band probability math (`engine/probity_engine/bands.py`) | `resolve`: Pyth + Switchboard settlement, disputes, scoreboard (Nov 27) |
 | EWMA volatility | GARCH, bootstrap, ensemble, AI layer, front-end |

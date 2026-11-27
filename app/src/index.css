@@ -1,0 +1,121 @@
+:root {
+  --paper: #e9ede6;
+  --ink: #18302b;
+  --verdigris: #2f6b5a;
+  --verdigris-soft: #c9d8cf;
+  --brass: #b8902a;
+  --oxblood: #8a2d3b;
+  --moss: #5d6c64;
+  --rule: #c5cdc4;
+  --range-w: 13rem;
+  --prob-w: 7.5rem;
+  --gap: 1.25rem;
+  font-family: "Schibsted Grotesk", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+
+main {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 3rem 1.5rem 4rem;
+}
+
+a { color: var(--verdigris); text-underline-offset: 0.18em; }
+a:hover { color: var(--ink); }
+:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; border-radius: 2px; }
+code { font-size: 0.95em; background: var(--verdigris-soft); padding: 0.05em 0.3em; border-radius: 3px; }
+
+header { max-width: 40rem; margin-bottom: 3.5rem; }
+h1 { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 0.5rem; }
+header p { margin: 0; color: var(--moss); font-size: 1.05rem; }
+
+section { margin-bottom: 4.5rem; }
+h2 { font-size: 1.15rem; font-weight: 700; margin: 0 0 1.25rem; letter-spacing: -0.01em; }
+
+/* The hero: the forecast itself, drawn as a price ladder. */
+.hero h2 { font-size: clamp(1.8rem, 4.5vw, 3rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; max-width: 22ch; }
+.hero h2 time { white-space: nowrap; }
+
+.ladder { margin: 0; }
+.rows { position: relative; border-top: 1px solid var(--rule); }
+.row {
+  display: grid;
+  grid-template-columns: var(--range-w) 1fr var(--prob-w);
+  align-items: center;
+  gap: var(--gap);
+  height: clamp(3.75rem, 9vw, 5.25rem);
+  border-bottom: 1px solid var(--rule);
+}
+.range { color: var(--moss); font-size: 0.98rem; }
+.track { position: relative; height: 62%; }
+.bar { position: absolute; inset: 0 auto 0 0; background: var(--verdigris); border-radius: 0 3px 3px 0; }
+.tick { position: absolute; top: -12%; bottom: -12%; width: 3px; margin-left: -1.5px; background: var(--ink); opacity: 0.55; }
+.prob { font-size: clamp(1.6rem, 4vw, 2.6rem); font-weight: 800; letter-spacing: -0.03em; text-align: right; }
+.row.hit .range, .row.hit .prob { color: var(--ink); }
+.row.hit .bar { background: var(--ink); }
+
+
+/* The live price line runs across the bar column only, so it never covers the percentages. */
+.marker {
+  position: absolute;
+  left: calc(var(--range-w) + var(--gap));
+  right: calc(var(--prob-w) + var(--gap));
+  height: 0;
+  border-top: 2px solid var(--brass);
+  pointer-events: none;
+}
+.marker span {
+  position: absolute;
+  right: 0;
+  top: -1.55rem;
+  background: var(--brass);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 3px 3px 0 0;
+}
+
+figcaption { margin-top: 1rem; color: var(--moss); max-width: 46rem; }
+.ai-note { display: block; margin-top: 0.25rem; }
+
+/* Track record */
+.record .lead { color: var(--moss); max-width: 44rem; margin: 0 0 1.5rem; }
+.record dl { margin: 0; display: grid; gap: 0.9rem; max-width: 46rem; }
+.score { display: grid; grid-template-columns: 15rem 1fr; gap: 1rem; align-items: center; }
+.score dt { font-weight: 500; }
+.score dt small { display: block; color: var(--moss); font-weight: 400; font-size: 0.85rem; }
+.score dd { margin: 0; display: flex; align-items: center; gap: 0.75rem; }
+.scorebar { height: 0.9rem; background: var(--verdigris); border-radius: 0 3px 3px 0; min-width: 2px; }
+.score:last-child .scorebar { background: var(--rule); }
+.score dd b { font-size: 1.25rem; font-weight: 800; }
+
+/* Rounds */
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th { text-align: left; font-weight: 500; color: var(--moss); padding: 0 1rem 0.6rem 0; border-bottom: 2px solid var(--ink); white-space: nowrap; }
+td { padding: 0.6rem 1rem 0.6rem 0; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.status { font-weight: 500; }
+.status.resolved { color: var(--verdigris); }
+.status.disputed { color: var(--oxblood); }
+.status.open { color: var(--brass); }
+
+.how p { max-width: 44rem; }
+.how p + p { color: var(--moss); font-size: 0.95rem; word-break: break-all; }
+
+.empty, .loading { color: var(--moss); max-width: 40rem; }
+.error { color: var(--oxblood); font-weight: 500; }
+footer { color: var(--moss); font-size: 0.85rem; border-top: 1px solid var(--rule); padding-top: 1rem; }
+
+@media (max-width: 640px) {
+  main { padding-top: 2rem; }
+  :root { --range-w: 7.5rem; --prob-w: 4.75rem; --gap: 0.75rem; }
+  .range { font-size: 0.8rem; }
+  .score { grid-template-columns: 1fr; gap: 0.25rem; }
+}
