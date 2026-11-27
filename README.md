@@ -27,6 +27,26 @@ The core is pure statistics. The AI layer only widens or narrows the bands based
 the day's news, and both forecasts (base and AI-adjusted) go on-chain so the
 scoreboard shows whether the AI actually helps.
 
+## Live on devnet
+
+| What | Address |
+|---|---|
+| Program | [`GwMJ3wXrmUSmcg3rKdkNPXJ1DCcxpn2Z1Uqp9ZAvEnob`](https://explorer.solana.com/address/GwMJ3wXrmUSmcg3rKdkNPXJ1DCcxpn2Z1Uqp9ZAvEnob?cluster=devnet) |
+| Config | `3fKFB4hhw6niM56WJGvVhC1JbS3tLjtcxyKxPvfsyuR1` |
+| Asset SOL | `Ch4usE9pNKXXvxiJv9jzh2RvkY7p5PjM4aKBaXizmhpa` |
+| Scoreboard SOL | `HXE5UVw3t9PXKsXB8ENYEdu2xTRCEmu5fJtcc1nh6QgD` |
+| Pyth SOL/USD (PriceUpdateV2) | `7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE` |
+| Switchboard SOL/USD (pull feed) | `HXSrzJb8yiumcFpXTU2bBYptd1ZimUnwpqzzCQB2am19` |
+
+Settings: disputes above 50 bps of spread between sources; forecasts must be
+published at least 15 minutes before the close. The Switchboard feed uses the pull
+model, so the resolver must push a fresh update right before calling `resolve`.
+
+```bash
+cd engine
+uv run python -m probity_engine.chain status   # check on-chain accounts
+```
+
 ## Running the engine
 
 ```bash
@@ -50,6 +70,7 @@ during the event. To be transparent:
 
 | Built before Nov 27 | Built during Nov 27–29 |
 |---|---|
+| | Devnet deploy, Python chain client, SOL registered with real Pyth and Switchboard feeds (Nov 27) |
 | Repository setup, README | Solana program: accounts, `initialize`, `add_asset`, `publish_forecast`, scoring math (Nov 27) |
 | Band probability math (`engine/probity_engine/bands.py`) | `resolve`: Pyth + Switchboard settlement, disputes, scoreboard (Nov 27) |
 | EWMA volatility | GARCH, bootstrap, ensemble, AI layer, front-end |
