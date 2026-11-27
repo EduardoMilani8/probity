@@ -30,7 +30,7 @@ async def main() -> None:
     async with AsyncClient(chain.DEVNET_RPC) as client:
         while True:
             await tick(client)
-            await asyncio.sleep(3600 - time.time() % 3600 + WAKE_AFTER_CLOSE_SECS)
+            await publisher.sleep_until(publisher.next_hour(WAKE_AFTER_CLOSE_SECS))
 
 
 if __name__ == "__main__":

@@ -64,6 +64,18 @@ async def publish_once(client: AsyncClient, dry_run: bool, ai_class: int = 0) ->
         log.write(json.dumps({"round": str(round_key), "tx": sig, "published_at": now, **f.__dict__}) + "\n")
 
 
+async def sleep_until(wall_ts: float) -> None:
+    """Sleep until a wall-clock time. asyncio.sleep runs on the monotonic clock,
+    which stops while the machine is suspended, so sleep in short steps and
+    re-check the real time after each one."""
+    while (left := wall_ts - time.time()) > 0:
+        await asyncio.sleep(min(left, 30))
+
+
+def next_hour(offset_secs: float) -> float:
+    return time.time() - time.time() % 3600 + 3600 + offset_secs
+
+
 async def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--dry-run", action="store_true")
@@ -80,8 +92,7 @@ async def main() -> None:
                 print(f"error: {e!r}, retrying next cycle")
             if not args.loop:
                 return
-            # Wake 1 minute after the next hour boundary.
-            await asyncio.sleep(3600 - time.time() % 3600 + 60)
+            await sleep_until(next_hour(60))  # 1 minute after the next hour
 
 
 if __name__ == "__main__":

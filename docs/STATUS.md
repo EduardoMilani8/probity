@@ -33,7 +33,8 @@ Testes: 26 em Rust (`cargo test`) e 24 em Python (`cd engine && uv run pytest`),
 | Pyth SOL/USD | `7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE` |
 | Switchboard SOL/USD | `HXSrzJb8yiumcFpXTU2bBYptd1ZimUnwpqzzCQB2am19` |
 | 1ª rodada (27/11 13:00 UTC) — disputada, perdeu a janela | `5z1vTqpWe9R7Tjm4i46m9jsqwhjSHSnEseuPZSMA7okv` |
-| Rodada 27/11 19:00 UTC (1ª do keeper) | `7yVtgcVKFvtPj8rKYFkQUu83WVB4F3KzhxBwmLUMFny7` |
+| Rodada 27/11 19:00 UTC — disputada (máquina suspensa) | `7yVtgcVKFvtPj8rKYFkQUu83WVB4F3KzhxBwmLUMFny7` |
+| Rodada 27/11 22:00 UTC | `3TBp83ab51fZhQALpf4pKNPXF6795WeYYJWhs3sAjNQJ` |
 
 Carteira de devnet (autoridade e upgrade authority): `6x41CHpcqZ8yPH6BfnwH1jyqC4YKiKZEmGGsTkr1qUeP`, chave em `~/.config/solana/id.json`. Saldo após o deploy: cerca de 3,7 SOL.
 
@@ -41,7 +42,9 @@ Configuração gravada no `initialize` (não há instrução para mudar): disput
 
 ## Onde paramos
 
-O ciclo fecha: o keeper roda em segundo plano (processo solto, sobrevive ao fechamento da sessão, mas não a um reboot). A cada hora, 20 s depois do fechamento, ele resolve a rodada que fechou e publica a próxima.
+O ciclo fecha: o keeper roda em segundo plano (processo solto, sobrevive ao fechamento da sessão, mas não a um reboot).
+
+**Atenção à suspensão do notebook:** com a máquina suspensa nada roda, e a rodada que fechar nesse período vira disputada. Foi o que aconteceu com a das 19:00 de 27/11. O keeper agora dorme pelo relógio real e retoma sozinho ao acordar. Mas para acumular rodadas, a máquina precisa ficar acordada (ou o keeper precisa ir para um servidor). A cada hora, 20 s depois do fechamento, ele resolve a rodada que fechou e publica a próxima.
 
 **Mudança de fontes (27/11):** o Switchboard morreu na devnet. Os 5.092 feeds clássicos estão parados há mais de 80 dias e o host público do Crossbar não tem mais DNS. O `resolve` agora lê o Switchboard só quando o feed está atualizado (caso da mainnet) e pula quando não está. A segunda fonte na devnet é a mediana de Binance, Coinbase e Kraken, assinada pela autoridade. O programa exige pelo menos 2 fontes e disputa a rodada se a diferença para o Pyth passar de 0,5%. Isso está explicado no README.
 
