@@ -1,6 +1,6 @@
 # Status do projeto — onde paramos
 
-Atualizado em 27/11/2026, 18:40 UTC (sexta, dia 1 do hackathon). Entrega: domingo, 29/11, horário no contador do painel do Dev3pack.
+Atualizado em 27/11/2026, 21:30 UTC (sexta, dia 1 do hackathon). Entrega: domingo, 29/11, horário no contador do painel do Dev3pack.
 
 Especificação completa: [Probity — Especificação Técnica](https://claude.ai/artifact/EyTVXURE5CpBSwwb7jdQhG)
 
@@ -19,8 +19,12 @@ Especificação completa: [Probity — Especificação Técnica](https://claude.
 | Publicador horário (`--dry-run`, único, `--loop`) | Pronto | `engine/probity_engine/publisher.py` |
 | Resolvedor (preço atestado = mediana Binance/Coinbase/Kraken; disputa rodadas perdidas) | Pronto | `engine/probity_engine/resolver.py` |
 | Keeper: a cada hora resolve a rodada que fechou e publica a próxima | **Rodando** em segundo plano | `engine/probity_engine/keeper.py`, log em `engine/keeper.log` |
+| Ensemble: EWMA + GARCH(1,1) + bootstrap filtrado (semente = horário de fechamento) | Pronto, no ar | `engine/probity_engine/ensemble.py` |
+| Camada de IA: manchetes (Cointelegraph, Decrypt) → Claude → classe de risco 1–3; sem chave = classe 0 | Pronta, **falta a chave** | `engine/probity_engine/ai.py` |
+| Site: escada de preço com preço ao vivo, placar vs. curva de sino fixa, todas as rodadas | Pronto, roda local | `app/` |
+| Roteiro do vídeo (2:30) | Pronto | `docs/DEMO.md` |
 
-Testes: 26 em Rust (`cargo test`) e 24 em Python (`cd engine && uv run pytest`), todos passando.
+Testes: 26 em Rust (`cargo test`) e 29 em Python (`cd engine && uv run pytest`), todos passando.
 
 ## Endereços na devnet
 
@@ -55,19 +59,20 @@ pgrep -af probity_engine.keeper
 tail -30 engine/keeper.log
 ```
 
-Religar (por exemplo depois de um reboot):
+Religar (por exemplo depois de um reboot) ou parar:
 
 ```bash
 engine/run_keeper.sh   # segura um bloqueio de suspensão enquanto roda
+engine/stop_keeper.sh
 ```
 
 ## Próximos passos, em ordem
 
-1. Conferir as primeiras rodadas resolvidas pelo keeper (19:00 UTC em diante).
-2. GARCH + bootstrap + ensemble no motor (biblioteca `arch`).
-3. Camada de IA (classe do dia a partir das notícias; trilhas Agentic e talvez Firecrawl).
-4. Front-end Next.js: previsão de hoje, placar, auditoria de rodada (mostrar quais fontes entraram em cada rodada).
-5. Vídeo da demo (menos de 3 min, sem exceção) e submissão.
+1. Conferir a primeira rodada resolvida de verdade (27/11 22:00 UTC).
+2. **Chave da Anthropic** para a IA: criar `engine/.env` com `ANTHROPIC_API_KEY=...` (arquivo fora do git). O keeper lê a cada hora, sem reiniciar.
+3. **Publicar o site** (Vercel, Netlify ou GitHub Pages): `cd app && npm run build`, subir `app/dist`. Precisa da conta do Eduardo.
+4. Deixar o keeper rodando até domingo (notebook aberto, na tomada) para ter rodadas no placar.
+5. Gravar o vídeo seguindo `docs/DEMO.md` e submeter no painel do Dev3pack (conferir valores das trilhas na aba Prizes).
 
 ## Para retomar
 
