@@ -21,3 +21,4 @@ id.json
 .anchor/
 .surfpool/
 *-keypair.json
+engine/forecasts.jsonl

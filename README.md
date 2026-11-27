@@ -17,7 +17,8 @@ Built for the [Dev3pack Global Hackathon](https://hack.dev3pack.xyz/) (Nov 27–
 
 | Part | Folder | Status |
 |---|---|---|
-| Forecast engine (EWMA, GARCH, bootstrap → 5 probability bands) | `engine/` | In progress |
+| Forecast engine: EWMA → 5 probability bands, hourly publisher | `engine/` | Live on devnet |
+| GARCH, bootstrap, ensemble | `engine/` | Next |
 | Solana program (Anchor): `initialize`, `add_asset`, `publish_forecast` | `programs/` | Done, tested |
 | Settlement: `resolve` with Pyth + Switchboard (+ optional DEX price), median, dispute, scoreboard | `programs/` | Done, tested |
 | Optional AI layer (news → risk class → volatility multiplier) | `engine/` | Planned |
@@ -47,6 +48,19 @@ cd engine
 uv run python -m probity_engine.chain status   # check on-chain accounts
 ```
 
+## Publishing forecasts
+
+```bash
+cd engine
+uv run python -m probity_engine.publisher --dry-run   # compute and print only
+uv run python -m probity_engine.publisher             # publish the next hourly round
+uv run python -m probity_engine.publisher --loop      # keep publishing every hour
+```
+
+Band edges come from the long-run volatility (a stable ruler); probabilities come
+from the short-run EWMA volatility. On a calm hour the middle band gets more than
+68%; on a turbulent hour, less.
+
 ## Running the engine
 
 ```bash
@@ -71,6 +85,7 @@ during the event. To be transparent:
 | Built before Nov 27 | Built during Nov 27–29 |
 |---|---|
 | | Devnet deploy, Python chain client, SOL registered with real Pyth and Switchboard feeds (Nov 27) |
+| | Hourly forecast publisher, first forecast on devnet (Nov 27) |
 | Repository setup, README | Solana program: accounts, `initialize`, `add_asset`, `publish_forecast`, scoring math (Nov 27) |
 | Band probability math (`engine/probity_engine/bands.py`) | `resolve`: Pyth + Switchboard settlement, disputes, scoreboard (Nov 27) |
 | EWMA volatility | GARCH, bootstrap, ensemble, AI layer, front-end |
