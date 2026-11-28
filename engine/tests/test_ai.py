@@ -70,3 +70,27 @@ def test_gemini_blocked_answer_means_ai_off(monkeypatch):
         lambda req, timeout: io.BytesIO(json.dumps({"candidates": [{"finishReason": "SAFETY"}]}).encode()),
     )
     assert ai.classify(["x"]).risk_class == 0
+
+
+def test_gemini_moves_to_next_model_when_busy(monkeypatch):
+    _no_credentials(monkeypatch)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(ai, "GEMINI_PAUSE_SECS", 0)
+    tried = []
+
+    def fake_urlopen(req, timeout):
+        tried.append(req.full_url)
+        if len(tried) == 1:
+            raise ai.urllib.error.HTTPError(req.full_url, 503, "busy", {}, io.BytesIO(b"high demand"))
+        answer = {
+            "candidates": [
+                {"finishReason": "STOP", "content": {"parts": [{"text": '{"risk_class": 1, "reason": "calm", "key_headlines": []}'}]}}
+            ]
+        }
+        return io.BytesIO(json.dumps(answer).encode())
+
+    monkeypatch.setattr(ai.urllib.request, "urlopen", fake_urlopen)
+    a = ai.classify(["x"])
+    assert a.risk_class == 1
+    assert ai.GEMINI_MODELS[0] in tried[0] and ai.GEMINI_MODELS[1] in tried[1]
+    assert a.model == ai.GEMINI_MODELS[1]

@@ -33,7 +33,15 @@ FEEDS = [
 LOOKBACK_SECS = 12 * 3600
 MAX_HEADLINES = 40
 MODEL = "claude-opus-5-5"
-GEMINI_MODEL = "gemini-3.8-flash"
+# Tried in order: the free tier often answers 503 "high demand" for a while,
+# and a busy model is no reason to publish without the AI class.
+# flash-lite first: on the free tier the bigger flash models often hang past
+# a minute, while lite answers in about a second and is enough for 3 classes.
+GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"]
+GEMINI_BUSY = {429, 500, 503, 504}
+GEMINI_TIMEOUT_SECS = 45
+TIMED_OUT = 0  # pseudo-status: treated as busy
+GEMINI_PAUSE_SECS = 3
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 
@@ -128,9 +136,8 @@ def _user_message(titles: list[str]) -> str:
     return f"<headlines>\n{listing}\n</headlines>"
 
 
-def _classify_gemini(titles: list[str], key: str) -> Assessment:
-    """Gemini over plain REST (no extra dependency), JSON output constrained by SCHEMA."""
-    model = os.environ.get("GEMINI_MODEL", GEMINI_MODEL)
+def _gemini_once(model: str, titles: list[str], key: str) -> tuple[int | None, Assessment]:
+    """One call. Returns (HTTP status if it failed, assessment)."""
     body = {
         "system_instruction": {"parts": [{"text": SYSTEM}]},
         "contents": [{"role": "user", "parts": [{"text": _user_message(titles)}]}],
@@ -142,20 +149,40 @@ def _classify_gemini(titles: list[str], key: str) -> Assessment:
         headers={"content-type": "application/json", "x-goog-api-key": key},
     )
     try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        with urllib.request.urlopen(req, timeout=GEMINI_TIMEOUT_SECS) as resp:
             answer = json.load(resp)
     except urllib.error.HTTPError as e:
         detail = e.read().decode(errors="replace")[:300]
-        return Assessment(0, f"Gemini API error {e.code}: {detail}")
-    except (urllib.error.URLError, TimeoutError) as e:
-        return Assessment(0, f"network error: {e}")
+        return e.code, Assessment(0, f"Gemini API error {e.code} ({model}): {detail}")
+    except TimeoutError:
+        return TIMED_OUT, Assessment(0, f"Gemini timed out after {GEMINI_TIMEOUT_SECS}s ({model})")
+    except urllib.error.URLError as e:
+        if isinstance(e.reason, TimeoutError):
+            return TIMED_OUT, Assessment(0, f"Gemini timed out after {GEMINI_TIMEOUT_SECS}s ({model})")
+        return None, Assessment(0, f"network error: {e}")
 
     candidates = answer.get("candidates") or []
     if not candidates or candidates[0].get("finishReason") != "STOP":
         reason = candidates[0].get("finishReason") if candidates else answer.get("promptFeedback")
-        return Assessment(0, f"no answer ({reason})")
+        return None, Assessment(0, f"no answer ({reason})")
     text = "".join(p.get("text", "") for p in candidates[0].get("content", {}).get("parts", []))
-    return _parse(text, answer.get("modelVersion", model))
+    return None, _parse(text, answer.get("modelVersion", model))
+
+
+def _classify_gemini(titles: list[str], key: str) -> Assessment:
+    """Gemini over plain REST (no extra dependency). Moves to the next model
+    while the current one is overloaded; any other failure ends it (class 0)."""
+    models = GEMINI_MODELS
+    if override := os.environ.get("GEMINI_MODEL"):
+        models = [override, *(m for m in GEMINI_MODELS if m != override)]
+    result = Assessment(0, "no Gemini model tried")
+    for i, model in enumerate(models):
+        if i:
+            time.sleep(GEMINI_PAUSE_SECS)
+        status, result = _gemini_once(model, titles, key)
+        if status not in GEMINI_BUSY and status != TIMED_OUT:
+            return result
+    return result
 
 
 def _classify_claude(titles: list[str]) -> Assessment:
