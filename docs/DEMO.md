@@ -48,12 +48,14 @@ Record the screen at 1080p. Speak over it; no slides needed. Times are cumulativ
 
 > Each settled round is scored with the Brier score, on-chain. Lower is
 > better. The question that matters is whether Probity beats a fixed bell
-> curve, and that comparison is right here.
+> curve, and that comparison is right here. After 29 settled rounds, Probity
+> scores 0.269 against 0.290 for the bell curve. It's early, two days of
+> data, but it's already ahead.
 >
 > There's an optional AI layer: an LLM, here Gemini, reads the latest
 > headlines and can widen or narrow the distribution. Both forecasts are
 > stored, and each gets its own score. So the chain itself shows whether the
-> AI helps.
+> AI helps. So far it does: 0.252 with the AI.
 
 ## 2:30 – 2:45 · Close
 
